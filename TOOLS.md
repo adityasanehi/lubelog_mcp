@@ -19,6 +19,8 @@ All names below are the MCP wire names. Read tools have `readOnlyHint:true`. Wri
 | `get_upgrade_records` | `vehicleId` | JSON upgrade records |
 | `get_supply_records` | positive `vehicleId` | Vehicle stock, remaining quantity/value and supply ids |
 | `get_shop_supply_records` | none | Enabled shop stock (`vehicleId=0`) |
+| `get_insurance_records` | `vehicleId` | Saved policies with dates, policy type, files and expiry status |
+| `get_puc_records` | `vehicleId` | Saved PUC certificates with dates, test centre, files and expiry status |
 | `get_record_by_id` | `recordType:service\|repair\|upgrade\|supply`, positive `recordId` | One accessible JSON record; error when missing/inaccessible |
 
 ## Write tools
@@ -39,6 +41,10 @@ Except where marked optional, listed arguments are required. Every row also acce
 | `update_repair_record` | Same edit args | Same |
 | `update_upgrade_record` | Same edit args | Same |
 | `update_supply_record` | `recordId`; optional `date,description,quantity,cost,partNumber,partSupplier,notes` | API success with `additionalData.recordId`; applies to vehicle or shop stock |
+| `add_insurance_record` | `vehicleId,startDate,expiryDate` with optional `policyNumber,insurerName,policyType,premium,notes,tags` | Saved policy ID and expiry date |
+| `update_insurance_record` | `vehicleId,recordId` with optional insurance fields | Saved policy ID and expiry date |
+| `add_puc_record` | `vehicleId,testDate` and either `expiryDate` or `validityMonths`, with optional `certificateNumber,testCenter,notes,tags` | Saved certificate ID and expiry date |
+| `update_puc_record` | `vehicleId,recordId` with optional PUC fields | Saved certificate ID and expiry date |
 | `attach_document_to_record` | `recordType:service\|repair\|upgrade,recordId,fileName,contentType,contentBase64` | API success with `additionalData.recordId,files` |
 
 `extraFields` is an array of `{name,value}`; use `[]` when empty. Dates are ISO 8601. Enum values follow the tool's generated JSON schema. For fuel, `startingSoc=20,endingSoc=80` may be used for non-EVs.
@@ -48,6 +54,14 @@ Except where marked optional, listed arguments are required. Every row also acce
 `cost` is always the invoice total, including whatever taxes/charges the invoice includes. `labourCost` maps to the configured extra field named exactly `Labour Cost`; `partsCost` maps to `Parts Cost`. Configure these fields on each applicable record type first. Neither amount recomputes or increases `cost`. Supply requisition reduces inventory value using the existing stock cost allocation; that need not equal the invoice's parts amount. GST may be passed through `extraFields` if configured.
 
 `attachments` is `[{fileName,contentType,contentBase64}]`, PDF (`application/pdf`), JPG/JPEG (`image/jpeg`) or PNG (`image/png`). Extension, MIME and signature must match, with a combined decoded limit of 10 MiB. New storage names are random; original display names are sanitized. Existing files are preserved when attaching or editing.
+
+## Insurance and PUC
+
+These tools require the paired LubeLogger India API with Insurance and PUC endpoints. Dates use `YYYY-MM-DD`. Use `Comprehensive`, `ThirdParty` or `OwnDamage` for insurance policy type. PUC validity is 3, 6, 12 or 36 calendar months from the test date. Use the exact expiry date when the certificate states one.
+
+Expiry checks use saved records and the app server's calendar date. Results include `expiry.asOf`, `expiry.status` and `expiry.daysUntilExpiry`. Status is `upcoming`, `valid`, `expiring_soon` (1–30 days), `expires_today`, `expired` or `unknown` for missing or inconsistent dates. An empty list means there are no saved records for the vehicle.
+
+Use add for a new policy or certificate and update to correct an existing record. Edits preserve omitted fields and existing documents. Send `tags` as an array to replace tags. Writes update the saved record. Appointment and renewal reminders are managed separately.
 
 ## Invoice call order
 
